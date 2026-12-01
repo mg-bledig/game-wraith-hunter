@@ -1,6 +1,6 @@
 extends Node3D
 
-var SETUP_SEQUENCE := "res://sequences/setup/setup_sequence.tscn"
+const OPENING_SEQUENCE = "res://sequences/opening/opening_sequence.tscn"
 
 func _ready():
-	Global.goto_scene(SETUP_SEQUENCE)
+	Global.goto_scene(OPENING_SEQUENCE, "startup")

@@ -21,6 +21,7 @@ enum Behavior {
 var capture_delay := 0.1
 var being_captured := false
 var dying := false
+var attacking := false
 var behavior := default_behavior
 
 var growl_fade_out_tween:Tween
@@ -68,12 +69,13 @@ func _process(_delta):
 	if dying:
 		$GhostEmoji.modulate = Color.RED
 		$GhostEmoji.modulate.a = 0.5
+		return
 	
 	if not being_captured:
 		if not dying:
 			$GhostEmoji.modulate = Color.WHITE
 		if $HurtSound.playing:
-			hurt_fade_out_tween = get_tree().create_tween()
+			hurt_fade_out_tween = create_tween()
 			hurt_fade_out_tween.tween_property($HurtSound, "volume_db", -100, 4)
 	
 	if $GrowlSound.playing and $GrowlSound.volume_db <= -100.0:
@@ -83,6 +85,9 @@ func _process(_delta):
 func _physics_process(delta):
 	if dying:
 		position.y -= 0.01
+		return
+	if attacking:
+		return
 	match behavior:
 		Behavior.IDLE:
 			pass
@@ -96,11 +101,17 @@ func _physics_process(delta):
 			pass
 
 
+func can_be_captured() -> bool:
+	return health > 0.0 and not dying and not attacking
+
+
 func capture(capture_rate):
-	if not being_captured:
+	if can_be_captured() and not being_captured:
 		being_captured = true
-		health -= capture_rate
-		print("health =", health)
+		health = maxf(0.0, health - capture_rate)
+		if health == 0.0:
+			die()
+			return
 		
 		$GhostEmoji.modulate = Color.YELLOW
 		
@@ -119,10 +130,22 @@ func capture(capture_rate):
 
 
 func die():
-	print("dying")
-	$DieSound.play()
+	if dying:
+		return
 	dying = true
-	$CollisionArea/CollisionShape3D.disabled = true
+	attacking = false
+	being_captured = false
+	behavior = Behavior.DYING
+	growl_timer.stop()
+	$CaptureDelayTimer.stop()
+	$GrowlSound.stop()
+	$HurtSound.stop()
+	$AttackSound.stop()
+	$CollisionArea.set_deferred("monitoring", false)
+	$CollisionArea.set_deferred("monitorable", false)
+	$CollisionArea/CollisionShape3D.set_deferred("disabled", true)
+	print_debug("[hunt] captured ghost=%s; contact disabled" % get_instance_id())
+	$DieSound.play()
 	emit_signal("died")
 
 
@@ -132,7 +155,7 @@ func _move_home_in(delta):
 		var _homing_speed = homing_speed
 		if being_captured:
 			_homing_speed *= capture_speed_multiplier
-		global_translate(homing_speed * player_direction * delta)
+		global_translate(_homing_speed * player_direction * delta)
 
 
 # TODO : Update for _physics_process
@@ -160,21 +183,19 @@ func _on_growl_sound_finished():
 	pass
 
 
-func _on_collision_area_body_entered(body):
-	print(body)
-
-
 func _on_die_sound_finished():
 	queue_free()
 
 
 func _on_growl_timer_timeout():
+	if dying:
+		return
 	if not $GrowlSound.playing:
 		# Play the sound
 		$GrowlSound.volume_db = 0.0
 		$GrowlSound.stream = growl_sounds.pick_random()
 		$GrowlSound.play()
-		growl_fade_out_tween = get_tree().create_tween()
+		growl_fade_out_tween = create_tween()
 		growl_fade_out_tween.tween_property($GrowlSound, "volume_db", -100, $GrowlSound.stream.get_length()/2)
 		
 		# DEBUG : Change the GhostEmoji text color to green
@@ -191,13 +212,22 @@ func _on_capture_delay_timer_timeout():
 		behavior = default_behavior
 
 
-func _reset_position():
-	$CollisionArea.monitorable = true
-	position = original_position
-
-
-func _on_collision_area_area_entered(_area):
-	$AttackSound.play()
+func _on_collision_area_area_entered(area):
+	if not can_be_captured() or not is_instance_valid(player) or area != player.get_node("Area3D"):
+		return
+	attacking = true
+	if not player.receive_wraith_attack(self):
+		attacking = false
+		return
 	$CollisionArea.set_deferred("monitorable", false)
-	await $AttackSound.finished
-	_reset_position()
+	$AttackSound.play()
+	if $AttackSound.playing:
+		await $AttackSound.finished
+	if dying or not is_instance_valid(player):
+		return
+	if player.fainting:
+		player.finish_fainting()
+		return
+	position = original_position
+	$CollisionArea.monitorable = true
+	attacking = false

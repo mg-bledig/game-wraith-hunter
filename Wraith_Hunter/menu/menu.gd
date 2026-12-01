@@ -25,15 +25,33 @@ enum MenuItemSound {
 
 ## The action that will be executed by interacting with the button. 
 enum MenuActionType {
+	START_HUNT, ## Starts a new hunt and runs the tutorial on the first visit.
 	CHANGE_MENU, ## Changes to a different menu.
 	CHANGE_SCENE, ## Changes to another scene.
 	CHANGE_LANGUAGE, ## Changes the language of the game.
 	CHANGE_DIFFICULTY, ## Changes the difficulty of the game.
 	VOLUME_SLIDE, ## Changes the volume of a specific sound.
+	PAUSE_OPTION, ## Signals the hunting room's pause controller.
 }
 
-## The opening sequence introduces the player to the game.
-const OPENING_SEQUENCE = "res://sequences/opening/opening_sequence.tscn"
+signal pause_option_selected(return_to_menu: bool)
+
+var is_pause_menu := false
+var pause_options: Array[Dictionary] = [
+	{
+		"string": "RESUME_HUNTING",
+		"audio": "res://audio/menu/%s/PAUSE_PLAY.wav",
+		"sound": MenuItemSound.CONFIRM,
+		"action": {"type": MenuActionType.PAUSE_OPTION, "args": false},
+	},
+	{
+		"string": "RETURN_MAIN_MENU",
+		"audio": "res://audio/menu/%s/PAUSE_MENU.wav",
+		"sound": MenuItemSound.CANCEL,
+		"action": {"type": MenuActionType.PAUSE_OPTION, "args": true},
+	},
+]
+
 ## The tutorial sequence teaches the player how to play.
 const TUTORIAL_SEQUENCE = "res://sequences/tutorial/tutorial_sequence.tscn"
 
@@ -43,8 +61,7 @@ var main_menu:Array[Dictionary] = [
 		"audio" : "res://audio/menu/%s/MENU_STARTGAME.wav",
 		"sound" : MenuItemSound.CONFIRM,
 		"action" : {
-			"type" : MenuActionType.CHANGE_SCENE,
-			"args" : OPENING_SEQUENCE,
+			"type" : MenuActionType.START_HUNT,
 		}
 	},
 	{
@@ -236,6 +253,8 @@ var menus:Dictionary = {
 var current_menu:Array[Dictionary] = main_menu
 ## The current selection.
 var current_selection:int = 0
+var input_locked := false
+var announcement_revision := 0
 
 ## The label representing the currently selected item.
 @onready var center_label:Label = %CenterLabel
@@ -246,8 +265,26 @@ var current_selection:int = 0
 
 
 func _ready():
-	_play_audio()
+	if is_pause_menu:
+		current_menu = pause_options
 	_set_labels()
+	if not is_pause_menu and Game.menu_intro_pending:
+		Game.menu_intro_pending = false
+		input_locked = true
+		await _play_menu_instructions()
+		input_locked = false
+	_play_audio()
+
+
+func _play_menu_instructions():
+	if Config.config.language == "en":
+		var instructions := Config.load_voice("res://audio/menu/%s/MENU_NAVIGATION_TUTORIAL.wav", false)
+		if instructions != null:
+			await Config.play_and_wait($Audio, instructions)
+			return
+	# The older French menu recording teaches different gestures.
+	await Config.play_and_wait($Audio, preload("res://audio/tutorial/fr/TEL_TUTORIAL_NAVIGATION_MENU_SWIPE.wav"))
+	await Config.play_and_wait($Audio, preload("res://audio/tutorial/fr/TEL_TUTORIAL_NAVIGATION_MENU_CLIC.wav"))
 
 
 ## Called when there is an input event.[br]
@@ -256,51 +293,74 @@ func _ready():
 ##   - ui_right : calls the _next function.[br]
 ##   - ui_select or ui_accept : interpret the action for the currently selected item.
 func _input(event) -> void:
-	# Keyboard controls
-	if event.is_action_pressed("ui_left"):
-		current_selection = _previous(current_menu, current_selection)
-		_set_labels()
-		$PointerSound.play()
-		await $PointerSound.finished
+	for action in ["ui_left", "ui_right", "ui_select", "ui_accept"]:
+		if event.is_action_pressed(action):
+			handle_menu_action(action)
+			get_viewport().set_input_as_handled()
+			return
+
+
+func handle_menu_action(action: String) -> void:
+	if input_locked:
+		return
+	if action == "ui_left" or action == "ui_right":
+		_move_selection(action == "ui_right")
+	elif action == "ui_select" or action == "ui_accept":
+		_activate_selection()
+
+
+func _move_selection(next: bool):
+	current_selection = _next(current_menu, current_selection) if next else _previous(current_menu, current_selection)
+	_set_labels()
+	announcement_revision += 1
+	var revision := announcement_revision
+	$Audio.stop()
+	if not is_pause_menu:
+		await Config.play_and_wait($PointerSound, $PointerSound.stream)
+	if revision == announcement_revision:
 		_play_audio()
-	if event.is_action_pressed("ui_right"):
-		current_selection = _next(current_menu, current_selection)
-		_set_labels()
-		$PointerSound.play()
-		await $PointerSound.finished
-		_play_audio()
-	
-	if event.is_action_pressed("ui_select") or event.is_action_pressed("ui_accept"):
-		var _current_item = current_menu[current_selection]
-		
-		match _current_item.sound:
-			MenuItemSound.CONFIRM:
-				$ConfirmSound.play()
-			MenuItemSound.CANCEL:
-				$CancelSound.play()
-		
-		match _current_item.action.type:
-			MenuActionType.CHANGE_SCENE:
-				# Wait for the confirm sound to finish before changing the scene.
-				await $ConfirmSound.finished
-				Global.goto_scene(_current_item.action.args)
-			MenuActionType.CHANGE_MENU:
-				current_menu = menus.get(_current_item.action.args)
-				current_selection = 0
-				_play_audio()
-				_set_labels()
-			MenuActionType.CHANGE_LANGUAGE:
-				Config.config.language = _current_item.action.args
-				TranslationServer.set_locale(_current_item.action.args)
-				
-				print_debug("Config.config.language = ", Config.config.language)
-				# TODO : play a confirmation audio (e.g. "The language has been
-				# changed to [...]")
-			MenuActionType.CHANGE_DIFFICULTY:
-				Config.config.difficulty = _current_item.action.args
-				print_debug("Config.config.difficulty = ", Config.config.difficulty)
-			MenuActionType.VOLUME_SLIDE:
-				pass
+
+
+func _activate_selection():
+	var item = current_menu[current_selection]
+	if item.action.type == MenuActionType.PAUSE_OPTION:
+		pause_option_selected.emit(item.action.args)
+		return
+
+	input_locked = true
+	announcement_revision += 1
+	$Audio.stop()
+	$PointerSound.stop()
+	match item.sound:
+		MenuItemSound.CONFIRM:
+			await Config.play_and_wait($ConfirmSound, $ConfirmSound.stream)
+		MenuItemSound.CANCEL:
+			await Config.play_and_wait($CancelSound, $CancelSound.stream)
+
+	match item.action.type:
+		MenuActionType.START_HUNT:
+			Game.current_level = Game.HALLWAY
+			Game.tutorial_from_menu = false
+			Global.goto_scene(TUTORIAL_SEQUENCE if Global.first_playthrough else Game.HALLWAY, "menu_play")
+			return
+		MenuActionType.CHANGE_SCENE:
+			Game.tutorial_from_menu = true
+			Global.goto_scene(item.action.args, "menu_restart_tutorial")
+			return
+		MenuActionType.CHANGE_MENU:
+			current_menu = menus.get(item.action.args)
+			current_selection = 0
+		MenuActionType.CHANGE_LANGUAGE:
+			Config.config.language = item.action.args
+			Config.config.language_selected = true
+			TranslationServer.set_locale(item.action.args)
+			Config.save_config()
+		MenuActionType.CHANGE_DIFFICULTY:
+			Config.config.difficulty = item.action.args
+			Config.save_config()
+	_set_labels()
+	_play_audio()
+	input_locked = false
 
 
 ## Returns the next index of an array given an index. If the given index is the
@@ -334,12 +394,9 @@ func _set_labels() -> void:
 ## Plays the audio associated with the current selection.
 func _play_audio() -> void:
 	var _current_item = current_menu[current_selection]
-	var _audio = _current_item.audio
-	if "%s" in _audio:
-		_audio = _audio % Config.config.language
-	var _audio_exists := FileAccess.file_exists(_audio)
-	if _audio_exists:
-		$Audio.stream = load(_audio)
+	var stream = Config.load_voice(_current_item.audio)
+	if stream != null:
+		$Audio.stream = stream
 		$Audio.play()
 
 

@@ -13,3 +13,14 @@ data_*/
 
 # Misc
 .DS_Store
+
+# Local builds, diagnostics and Android signing
+/.wraith-build/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.pck
+*.log
+*.keystore
+*.jks

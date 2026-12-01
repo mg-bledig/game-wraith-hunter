@@ -36,21 +36,45 @@ enum Difficulty {
 ## Changes the language with [method TranslationServer.set_locale].
 func _ready():
 	check_config()
+	var test_voice_language = ProjectSettings.get_setting("application/config/test_voice_language", "")
+	if test_voice_language in ["en", "fr"] and not config.get("language_selected", false):
+		config.language = test_voice_language
 	TranslationServer.set_locale(config.language)
+
+
+## Loads the selected voice recording, with French as the temporary fallback.
+func load_voice(path_pattern: String, french_fallback := true) -> AudioStream:
+	var languages := [config.language]
+	if french_fallback and config.language != "fr":
+		languages.append("fr")
+	for language in languages:
+		var path: String = path_pattern % language
+		if ResourceLoader.exists(path, "AudioStream"):
+			var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
+			if stream != null:
+				return stream
+	if french_fallback:
+		push_warning("No voice recording available for " + path_pattern)
+	return null
+
+
+## Waits for a one-shot cue only if playback actually starts.
+func play_and_wait(player: Node, stream: AudioStream) -> void:
+	if stream == null:
+		return
+	player.stream = stream
+	player.play()
+	if player.playing:
+		await player.finished
 
 
 ## Checks whether the config file exists with [method load_file], and whether 
 ## it contain all the keys from [member keys]. If it fails these checks, a new 
 ## config file is created using [method create_default_config].
 func check_config() -> void:
-	var config_file := load_file(CONFIG_FILE_PATH)
-	if config_file == null:
+	load_config()
+	if not config.has_all(keys):
 		create_default_config()
-	else:
-		if config.has_all(keys):
-			load_config()
-		else:
-			create_default_config()
 
 
 ## Creates and saves a config file based on [member DEFAULT_CONFIG].
@@ -71,8 +95,10 @@ func save_config():
 ## Loads the config file located at [member CONFIG_FILE_PATH].
 ## The file is parsed to JSON and stored into [member config] as a [Dictionary].
 func load_config():
-	print_debug("Loading config...")
 	var loaded_file := load_file(CONFIG_FILE_PATH)
+	if loaded_file == null:
+		return
+	print_debug("Loading config...")
 	var parsed_file = JSON.parse_string(loaded_file.get_as_text())
 	
 	if typeof(parsed_file) == TYPE_DICTIONARY:

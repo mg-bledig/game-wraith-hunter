@@ -11,7 +11,57 @@ binaural audio, haptic feedback, and the gyroscope sensor for gameplay. It also
 uses the touchscreen for controls. Debug controls allow testing on a computer by simulating touch controls and the gyroscope using the mouse and 
 keyboard.
 
-:warning: The game is currently still in the development stage.
+### Playable English campaign milestone
+
+The complete English campaign was tested on an Oppo Android phone. The opening
+introduces the Reaper and the hunt, then guides the player through audio and
+phone calibration. Spoken menus announce the selected option. Swipe left or
+right to move between options and tap to select. The menu includes language and
+difficulty settings and a guided gameplay tutorial.
+
+The project includes 46 English recordings (7 game, 9 setup, 19 menu and 11
+tutorial). The original French recordings and French language selection are
+preserved.
+
+### Hunting and pausing
+
+The campaign progresses through the hallway, kitchen, bedroom and bathroom.
+Each room starts with 100 health and three wraiths. The room entry announcement
+finishes before the first wraith spawns. The room-clear announcement plays
+after the third capture effect finishes. Clearing the bathroom plays the
+campaign completion announcement and returns to the main menu.
+
+Aim by turning the phone and use the lock-on vibration to line up a capture.
+A wraith attack on contact deals 10 damage and plays an attack sound. Capturing
+a wraith leaves player health unchanged. Heavy breathing warns at 50 health
+or below. Fainting plays its own recovery sequence and restarts the current
+room at full health with three wraiths again.
+
+- Press and hold one finger in the game area to capture. The first press waits
+  up to 120 ms for a second finger before starting a hold. A finger added
+  after the hold starts does not interrupt capture or pause the hunt.
+- Tap with two fingers to pause or resume. The contacts must overlap, the second
+  must start within 120 ms of the first, and both must lift within 260 ms of the
+  first contact. Each finger may move up to 3.5% of the viewport's shorter side
+  (at least 14 pixels). The action occurs once, when the last finger lifts.
+- In the pause menu, swipe left for the next option or right for the previous
+  one. A horizontal swipe needs 10% of the viewport's shorter side (at least
+  40 pixels). Tap the announced option to activate it.
+- On desktop, Escape pauses or resumes. Arrow keys move between pause options.
+  Enter or Space activates the selected option.
+
+### Known issues and follow-up work
+
+- The Reaper can make a firing or spark sound during room transitions without
+  touchscreen input. This was observed during Oppo testing.
+- Completed introduction, calibration and tutorial stages still need to persist
+  across app launches.
+- Sound volume controls are unfinished.
+- Distinct room-transition and victory sound effects are pending.
+- Environmental audio improvements are pending.
+- Ghost distance announcements are a possible accessibility addition.
+- The standalone `tests/test_ghost.tscn` scene still references the missing
+  `metalClick.ogg`, which produces an import/export diagnostic.
 
 ## Documentation
 

@@ -4,3 +4,6 @@
 
 [node name="GhostSpawner" type="Node3D"]
 script = ExtResource("1_kyh7q")
+
+[node name="CampaignAudio" type="AudioStreamPlayer" parent="."]
+bus = &"Narrator"

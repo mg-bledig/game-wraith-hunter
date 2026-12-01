@@ -5,9 +5,8 @@ var TUTORIAL_CAPTURE_END
 var TUTORIAL_CAPTURE_READY
 var TUTORIAL_CAPTURE_START
 var TUTORIAL_LOW_HEALTH_1
-var TUTORIAL_LOW_HEALTH_2
-var TUTORIAL_LOW_HEALTH_3
 var TUTORIAL_PAUSE
+var TUTORIAL_LOW_HEALTH_3
 var TUTORIAL_WRAITH
 var TUTORIAL_WRAITH_ATTACK_1
 var TUTORIAL_WRAITH_ATTACK_2
@@ -23,8 +22,7 @@ var aim_success := false
 var screen_touched := false
 var ghost_dead := false
 
-var OPENING_SEQUENCE := "res://sequences/opening/opening_sequence.tscn"
-var MAIN_MENU := "res://menu/main_menu.tscn"
+var MAIN_MENU := "res://menu/menu.tscn"
 
 const GHOST = preload("res://hunting/ghost.tscn") 
 var ghost
@@ -43,7 +41,6 @@ var ghost
 # 11. Play WRAITH_ATTACK, TUTORIAL_WRAITH_ATTACK_2
 # 12. Play TUTORIAL_LOW_HEALTH, low health sfx, low health vibration
 # 13. Play TUTORIAL_WRAITH_MOVE
-# 14. Play TUTORIAL_PAUSE
 
 
 func _ready():
@@ -67,57 +64,56 @@ func _ready():
 func _start_sequence():
 	$Player.can_aim = false
 	$Player.can_capture = false
+	await ghost.ready
+	ghost.get_node("GrowlTimer").stop()
 	
 	_play_sound(WRAITH_GROWL)
 	await get_tree().create_timer(2.0).timeout
 	$TutorialAudio.stop()
 	
-	_play_sound(TUTORIAL_WRAITH)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_WRAITH)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_AIM)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_AIM)
 	await get_tree().create_timer(1.0).timeout
 	
 	$Player.can_aim = true
+	ghost._on_growl_timer_timeout()
 	await $Player.wraith_locked_on
 	$Player.can_aim = false
+	ghost.get_node("GrowlTimer").stop()
+	ghost.get_node("GrowlSound").stop()
 	
-	_play_sound(TUTORIAL_CAPTURE_READY)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_CAPTURE_READY)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_CAPTURE_START)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_CAPTURE_START)
 	await get_tree().create_timer(1.0).timeout
 	
 	$Player.can_capture = true
 	ghost.set_process(true)
 	await ghost.died
+	$Player.can_capture = false
+	$Player.suspend_capture()
+	if ghost.get_node("DieSound").playing:
+		await ghost.tree_exited
 	
-	_play_sound(TUTORIAL_CAPTURE_END)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_CAPTURE_END)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_WRAITH_ATTACK_1)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_WRAITH_ATTACK_1)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(WRAITH_ATTACK)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, WRAITH_ATTACK)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_WRAITH_ATTACK_2)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_WRAITH_ATTACK_2)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_LOW_HEALTH_1)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_LOW_HEALTH_1)
 	#await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(LOW_HEALTH)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, LOW_HEALTH)
 	await get_tree().create_timer(1.0).timeout
 	
 #	_play_sound(TUTORIAL_LOW_HEALTH_2)
@@ -127,22 +123,19 @@ func _start_sequence():
 #	Input.vibrate_handheld(400)
 #	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_LOW_HEALTH_3)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_LOW_HEALTH_3)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_WRAITH_MOVE)
-	await $TutorialAudio.finished
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_WRAITH_MOVE)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(TUTORIAL_PAUSE) # TODO Replace this sound with appropriate controls (fr)
-	await $TutorialAudio.finished
-	await get_tree().create_timer(1.0).timeout
-	
+	await Config.play_and_wait($TutorialAudio, TUTORIAL_PAUSE)
+	Global.first_playthrough = false
 	if Game.tutorial_from_menu:
 		Game.tutorial_from_menu = false
-		Global.goto_scene(MAIN_MENU)
-	Global.goto_scene(Game.current_level)
+		Global.goto_scene(MAIN_MENU, "tutorial_replay_complete")
+	else:
+		Global.goto_scene(Game.current_level, "tutorial_complete")
 
 
 func _play_sound(stream, volume:float = 1.0):
@@ -161,18 +154,19 @@ func _spawn_ghost():
 
 
 func _load_sounds():
-	TUTORIAL_AIM = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_AIM.wav")
-	TUTORIAL_CAPTURE_END = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_CAPTURE_END.wav")
-	TUTORIAL_CAPTURE_READY = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_CAPTURE_READY.wav")
-	TUTORIAL_CAPTURE_START = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_CAPTURE_START.wav")
-	TUTORIAL_LOW_HEALTH_1 = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_LOW_HEALTH_1.wav")
-	TUTORIAL_LOW_HEALTH_2 = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_LOW_HEALTH_2.wav")
-	TUTORIAL_LOW_HEALTH_3 = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_LOW_HEALTH_3.wav")
-	TUTORIAL_PAUSE = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_PAUSE.wav")
-	TUTORIAL_WRAITH = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_WRAITH.wav")
-	TUTORIAL_WRAITH_ATTACK_1 = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_WRAITH_ATTACK_1.wav")
-	TUTORIAL_WRAITH_ATTACK_2 = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_WRAITH_ATTACK_2.wav")
-	TUTORIAL_WRAITH_MOVE = load("res://audio/tutorial/" + Config.config.language + "/TUTORIAL_WRAITH_MOVE.wav")
+	TUTORIAL_AIM = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_AIM.wav")
+	TUTORIAL_CAPTURE_END = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_CAPTURE_END.wav")
+	TUTORIAL_CAPTURE_READY = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_CAPTURE_READY.wav")
+	TUTORIAL_CAPTURE_START = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_CAPTURE_START.wav")
+	TUTORIAL_LOW_HEALTH_1 = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_LOW_HEALTH_1.wav")
+	# The archived French pause instruction describes an obsolete gesture.
+	if Config.config.language == "en":
+		TUTORIAL_PAUSE = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_PAUSE.wav", false)
+	TUTORIAL_LOW_HEALTH_3 = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_LOW_HEALTH_3.wav")
+	TUTORIAL_WRAITH = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_WRAITH.wav")
+	TUTORIAL_WRAITH_ATTACK_1 = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_WRAITH_ATTACK_1.wav")
+	TUTORIAL_WRAITH_ATTACK_2 = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_WRAITH_ATTACK_2.wav")
+	TUTORIAL_WRAITH_MOVE = Config.load_voice("res://audio/tutorial/%s/TUTORIAL_WRAITH_MOVE.wav")
 
 	# SFX
 	WRAITH_GROWL = load("res://audio/sound_fx/ghost/creature-growl01.wav")

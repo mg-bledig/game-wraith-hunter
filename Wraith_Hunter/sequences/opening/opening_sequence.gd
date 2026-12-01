@@ -5,11 +5,10 @@ var OPENING_HANDLER
 var OPENING_REAPER
 var OPENING_WRAITHS
 
-var TUTORIAL_SEQUENCE := "res://sequences/tutorial/tutorial_sequence.tscn"
+const SETUP_SEQUENCE = "res://sequences/setup/setup_sequence.tscn"
 
 func _ready():
 	_load_sounds()
-	Global.first_playthrough = false
 	_start_sequence()
 
 
@@ -17,31 +16,20 @@ func _start_sequence():
 	await get_tree().create_timer(2.0).timeout
 	
 	
-	_play_sound(OPENING_HANDLER)
-	await $OpeningAudio.finished
+	await Config.play_and_wait($OpeningAudio, OPENING_HANDLER)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(OPENING_REAPER)
-	await $OpeningAudio.finished
+	await Config.play_and_wait($OpeningAudio, OPENING_REAPER)
 	await get_tree().create_timer(1.0).timeout
 	
-	_play_sound(OPENING_WRAITHS)
-	await $OpeningAudio.finished
+	await Config.play_and_wait($OpeningAudio, OPENING_WRAITHS)
 	await get_tree().create_timer(1.0).timeout
 	
-	# TODO Play door opening sound
-	Global.goto_scene(TUTORIAL_SEQUENCE)
-	#Global.goto_scene(Game.current_level)
+	Global.goto_scene(SETUP_SEQUENCE, "opening_complete")
 
-
-func _play_sound(stream):
-	if $OpeningAudio.playing:
-		$OpeningAudio.stop()
-	$OpeningAudio.stream = stream
-	$OpeningAudio.play()
 
 
 func _load_sounds():
-	OPENING_HANDLER = load("res://audio/setup/" + Config.config.language + "/OPENING_HANDLER.wav")
-	OPENING_REAPER = load("res://audio/setup/" + Config.config.language + "/OPENING_REAPER.wav")
-	OPENING_WRAITHS = load("res://audio/setup/" + Config.config.language + "/OPENING_WRAITHS.wav")
+	OPENING_HANDLER = Config.load_voice("res://audio/setup/%s/OPENING_HANDLER.wav")
+	OPENING_REAPER = Config.load_voice("res://audio/setup/%s/OPENING_REAPER.wav")
+	OPENING_WRAITHS = Config.load_voice("res://audio/setup/%s/OPENING_WRAITHS.wav")
