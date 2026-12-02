@@ -11,17 +11,22 @@ binaural audio, haptic feedback, and the gyroscope sensor for gameplay. It also
 uses the touchscreen for controls. Debug controls allow testing on a computer by simulating touch controls and the gyroscope using the mouse and 
 keyboard.
 
-### Playable English campaign milestone
+### Playable English campaign
 
-The complete English campaign was tested on an Oppo Android phone. The opening
-introduces the Reaper and the hunt, then guides the player through audio and
-phone calibration. Spoken menus announce the selected option. Swipe left or
-right to move between options and tap to select. The menu includes language and
-difficulty settings and a guided gameplay tutorial.
+The complete English campaign, corrected capture controls, returning-player
+startup, and gyroscope aiming were tested on an Oppo Android phone.
 
-The project includes 46 English recordings (7 game, 9 setup, 19 menu and 11
-tutorial). The original French recordings and French language selection are
-preserved.
+The first launch introduces the Reaper and guides the player through audio
+calibration. After that sequence completes, the game saves progress and opens
+the spoken main menu directly on later launches. Tutorial completion is saved
+separately. Settings offers **Recalibrate audio** and **Tutorial** for voluntary
+replay, along with saved language and difficulty preferences. Swipe left or
+right to move between announced options and tap to select.
+
+The project includes 47 English recordings (7 game, 9 setup, 20 menu and 11
+tutorial), including a dedicated recalibration menu label. The original French
+recordings and French language selection are preserved. Campaign announcements
+without a French recording are skipped in French.
 
 ### Hunting and pausing
 
@@ -40,6 +45,8 @@ room at full health with three wraiths again.
 - Press and hold one finger in the game area to capture. The first press waits
   up to 120 ms for a second finger before starting a hold. A finger added
   after the hold starts does not interrupt capture or pause the hunt.
+  Vaporizing a wraith ends the attempt. Lift and press again for the next
+  capture. A genuine missed attempt still plays its spark.
 - Tap with two fingers to pause or resume. The contacts must overlap, the second
   must start within 120 ms of the first, and both must lift within 260 ms of the
   first contact. Each finger may move up to 3.5% of the viewport's shorter side
@@ -52,10 +59,8 @@ room at full health with three wraiths again.
 
 ### Known issues and follow-up work
 
-- The Reaper can make a firing or spark sound during room transitions without
-  touchscreen input. This was observed during Oppo testing.
-- Completed introduction, calibration and tutorial stages still need to persist
-  across app launches.
+- Saves from the earlier milestone have no setup or tutorial completion flags.
+  Players upgrading from that build run each sequence once.
 - Sound volume controls are unfinished.
 - Distinct room-transition and victory sound effects are pending.
 - Environmental audio improvements are pending.

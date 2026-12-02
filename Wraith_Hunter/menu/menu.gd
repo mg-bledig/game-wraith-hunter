@@ -32,6 +32,7 @@ enum MenuActionType {
 	CHANGE_DIFFICULTY, ## Changes the difficulty of the game.
 	VOLUME_SLIDE, ## Changes the volume of a specific sound.
 	PAUSE_OPTION, ## Signals the hunting room's pause controller.
+	RECALIBRATE, ## Runs audio calibration again.
 }
 
 signal pause_option_selected(return_to_menu: bool)
@@ -54,6 +55,7 @@ var pause_options: Array[Dictionary] = [
 
 ## The tutorial sequence teaches the player how to play.
 const TUTORIAL_SEQUENCE = "res://sequences/tutorial/tutorial_sequence.tscn"
+const SETUP_SEQUENCE = "res://sequences/setup/setup_sequence.tscn"
 
 var main_menu:Array[Dictionary] = [
 	{
@@ -111,6 +113,12 @@ var settings:Array[Dictionary] = [
 			"type" : MenuActionType.CHANGE_MENU,
 			"args" : "difficulty",
 		}
+	},
+	{
+		"string": "RECALIBRATE",
+		"audio": "res://audio/menu/%s/MENU_RECALIBRATE.wav",
+		"sound": MenuItemSound.CONFIRM,
+		"action": {"type": MenuActionType.RECALIBRATE},
 	},
 	{
 		"string" : "BACK",
@@ -347,6 +355,9 @@ func _activate_selection():
 			Game.tutorial_from_menu = true
 			Global.goto_scene(item.action.args, "menu_restart_tutorial")
 			return
+		MenuActionType.RECALIBRATE:
+			Global.goto_scene(SETUP_SEQUENCE, "menu_recalibrate")
+			return
 		MenuActionType.CHANGE_MENU:
 			current_menu = menus.get(item.action.args)
 			current_selection = 0
@@ -394,7 +405,13 @@ func _set_labels() -> void:
 ## Plays the audio associated with the current selection.
 func _play_audio() -> void:
 	var _current_item = current_menu[current_selection]
-	var stream = Config.load_voice(_current_item.audio)
+	var stream: AudioStream
+	if _current_item.action.type == MenuActionType.RECALIBRATE:
+		stream = Config.load_voice(_current_item.audio, false)
+		if stream == null:
+			stream = Config.load_voice("res://audio/setup/%s/SETUP_CALIBRATION.wav")
+	else:
+		stream = Config.load_voice(_current_item.audio)
 	if stream != null:
 		$Audio.stream = stream
 		$Audio.play()

@@ -1,6 +1,7 @@
 extends Node3D
 
 const MENU_SEQUENCE = "res://sequences/menu/menu_sequence.tscn"
+const MAIN_MENU = "res://menu/menu.tscn"
 const WRAITH_GROWL = preload("res://audio/sound_fx/ghost/creature-growl01.wav")
 const LEFT := Vector3(-20, 0, 0)
 const RIGHT := Vector3(20, 0, 0)
@@ -37,7 +38,12 @@ func _start_sequence():
 
 	await get_tree().create_timer(1.0).timeout
 	await _play_instruction("SETUP_COMPLETE")
-	Global.goto_scene(MENU_SEQUENCE, "calibration_complete")
+	if Config.config.get("initial_setup_completed", false):
+		Global.goto_scene(MAIN_MENU, "recalibration_complete")
+	else:
+		Config.config.initial_setup_completed = true
+		Config.save_config()
+		Global.goto_scene(MENU_SEQUENCE, "calibration_complete")
 
 
 func _play_instruction(cue: String):

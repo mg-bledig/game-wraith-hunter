@@ -131,6 +131,9 @@ func _start_sequence():
 	
 	await Config.play_and_wait($TutorialAudio, TUTORIAL_PAUSE)
 	Global.first_playthrough = false
+	if not Config.config.get("tutorial_completed", false):
+		Config.config.tutorial_completed = true
+		Config.save_config()
 	if Game.tutorial_from_menu:
 		Game.tutorial_from_menu = false
 		Global.goto_scene(MAIN_MENU, "tutorial_replay_complete")

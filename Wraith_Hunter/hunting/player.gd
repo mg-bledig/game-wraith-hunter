@@ -102,7 +102,7 @@ func _unhandled_input(event):
 			start_capture()
 		else:
 			end_capture()
-	elif event.is_action_pressed("ui_select"):
+	elif event.is_action_pressed("ui_select") and not event.is_echo():
 		start_capture()
 	elif event.is_action_released("ui_select"):
 		end_capture()
@@ -146,6 +146,8 @@ func _capture():
 			if not $CapturingSound.playing:
 				$CapturingSound.play()
 		else:
+			# The controller keeps ownership of this press until release.
+			is_capturing = false
 			$CapturingSound.stop()
 	else:
 		if $CapturingSound.playing:
